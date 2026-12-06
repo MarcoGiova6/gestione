@@ -61,7 +61,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-l
 .why{margin-top:8px;font-size:13.5px;color:#333;background:#fff;border-radius:8px;padding:8px 10px;border:1px solid var(--ln);white-space:pre-wrap}.why em{font-style:normal;font-weight:700}
 .grp2{font-size:13px;font-weight:700;color:var(--mu);margin:22px 2px 8px}
 .lrow{display:flex;align-items:center;gap:12px;width:100%;border:1.5px solid var(--ln);border-radius:12px;background:#fff;padding:14px;margin-bottom:10px;text-align:left;font:700 16px var(--sans)}
-.lrow svg{width:24px;height:24px;color:var(--red);flex:none}.lrow span{flex:1}.lrow small{font-size:13px;color:var(--mu);font-weight:600}.lrow i{font-style:normal;font-size:22px;color:#9a9a9a}
+.lrow svg{width:24px;height:24px;color:var(--red);flex:none}.lrow span{flex:1}.lrow small{white-space:nowrap;font-size:13px;color:var(--mu);font-weight:600}.lrow i{font-style:normal;font-size:22px;color:#9a9a9a}
 .gl{border:2px solid var(--ink);border-radius:14px;margin-bottom:10px;padding:15px 14px;display:flex;align-items:center;gap:14px;font-size:17px;font-weight:700;width:100%;background:#fff;text-align:left}.gl svg{width:28px;height:28px;color:var(--red);flex:none}.gl small{display:block;font-size:12.5px;font-weight:500;color:var(--mu)}.gl .ar2{margin-left:auto;font-size:26px;color:#9a9a9a;font-style:normal}
 .pn{background:#fff;border:2px solid var(--ink);border-radius:12px;padding:0 14px 14px;margin-bottom:14px;overflow:hidden}
 .pn>.ph:first-child{margin:0 -14px 12px;padding:12px 14px;background:var(--red);color:#fff}
@@ -225,6 +225,9 @@ select.sp{-webkit-appearance:none;appearance:none;text-align:center;text-align-l
 .rmt{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;color:var(--mu)}.rmt em{font-style:normal}.rmt .tm{font-weight:700;color:var(--ink)}
 .cu{display:block;color:#555;font-size:13px;margin-top:4px}
 .cust{border:1.5px solid var(--ln);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}.cth{display:flex;align-items:center;justify-content:space-between}.cth .g{width:auto!important;padding:6px 10px!important}
+.pa{display:block;width:100%;border-radius:12px;padding:16px;font:800 16px var(--sans);margin-bottom:10px;border:2px solid;background:#fff}
+.pa.ok{border-color:var(--go);color:var(--go)}.pa.ok.on{background:var(--go);color:#fff}.pa.no{border-color:var(--ink);color:var(--ink)}.pa.no.on{background:var(--ink);color:#fff}
+.mvb{border:1.5px solid var(--ln);border-radius:12px;padding:12px;margin:0 0 10px}.mvb b{font-size:14px}.mvb input[type=date]{flex:1;min-width:0}.mvb .g{width:auto;flex:none;padding:10px 16px}
 </style>
 </head>
 <body>
@@ -486,11 +489,11 @@ function itemSt(i){
 }
 const allHandled=items=>items.every(i=>itemSt(i));
 // attività del giorno (del giorno mostrato in Oggi) per la persona che usa l'app: un'unica lista
-function dayActs(){
+function dayActs(every){
   const x=cd(),out=[];
   recFor(x,"oggi").forEach(r=>out.push({src:"rec",id:r.id,t:r.t}));
   S.tasks.forEach(t=>{
-    if(t.to!==S.uid&&t.to!=="all")return;
+    if(!every&&t.to!==S.uid&&t.to!=="all")return;
     const f=tfor(t);
     if(!(f===x||(x===TODAY&&f<x&&(!isHandled(t)||doneOn(t,x)))))return;
     out.push({src:"task",id:t.id,t:t.t,by:t.by,f,t0:t});
@@ -501,8 +504,9 @@ function actSt(a){
   if(a.src==="rec"){const d=dd(cd());return (d.rec||{})[a.id]?"done":(ncOf(d,"rec_"+a.id)?"nc":"")}
   const t=S.tasks.find(x=>x.id===a.id)||a.t0;return t.done?"done":(t.nc&&t.nc.why?"nc":"");
 }
-const actsHandled=()=>dayActs().every(a=>actSt(a));
-const watchers=["ap","ch","mine","tdet"];
+const visActs=()=>dayActs(isAdmin());
+const actsHandled=()=>visActs().every(a=>actSt(a));
+const watchers=["ap","ch","mine","tdet","act"];
 const bump=()=>{if(S.modal&&watchers.includes(S.modal.type))S.modal.v=(S.modal.v||"")+"o"};
 async function start(u){
   S.uid=u.uid;S.email=u.email||"";
@@ -569,61 +573,45 @@ function avvisoCard(){
   return a&&a.t?`<div class="avv"><b>AVVISO</b>${esc(a.t)}</div>`:"";
 }
 
-function actCard(a,locked){
-  const x=cd(),st=actSt(a),d=dd(x);
-  let why="",sub="",edit="";
-  if(a.src==="rec"){const n=ncOf(d,"rec_"+a.id);why=n?n.why:"";sub=st==="done"&&(d.rec||{})[a.id]?"fatta da "+esc(nm(d.rec[a.id])):"attività fissa del giorno"}
-  else{
-    const t=S.tasks.find(q=>q.id===a.id)||a.t0;why=t.nc&&t.nc.why?t.nc.why:"";
-    const mineT=t.by===S.uid&&t.to===S.uid;
-    sub=(t.to==="all"?"per tutti · da "+esc(rn(a.by)):mineT?"attività per te":"da "+esc(rn(a.by)))+(a.f<x?" · in ritardo, era per "+esc(fmtDay(a.f)):"")+(st==="done"&&t.doneBy?" · fatta da "+esc(nm(t.doneBy)):"");
-    if(isAdmin()||t.by===S.uid)edit=`<button class="ed2" data-a="tdopen" data-i="${t.id}">Modifica</button>`;
-  }
-  const btn=locked?"":`<div class="ab"><button class="bt ok ${st==="done"?"on":""}" data-a="actdone" data-s="${a.src}" data-i="${a.id}">✓ Fatta</button><button class="bt no ${st==="nc"?"on":""}" data-a="actno" data-s="${a.src}" data-i="${a.id}">✕ Non completata</button></div>`;
-  return `<div class="ac ${st==="done"?"d":st==="nc"?"n":""}"><div class="ach"><b>${esc(a.t)}</b>${edit}</div><small>${sub}</small>${btn}${why?`<div class="why"><em>Motivo:</em> ${esc(why)}</div>`:""}</div>`;
+function actInfo(a){
+  const x=cd(),d=dd(x),adm=isAdmin();
+  if(a.src==="rec"){const n=ncOf(d,"rec_"+a.id),dn=(d.rec||{})[a.id];return{sub:"attività fissa"+(dn?" · fatta da "+esc(nm(dn)):""),why:n?n.why:"",edit:false,own:false,who:dn?nm(dn):""}}
+  const t=S.tasks.find(q=>q.id===a.id)||a.t0,mineT=t.by===S.uid&&t.to===S.uid,done=!!t.done;
+  const base=adm?"per "+(t.to==="all"?"tutti":esc(rn(t.to)))+" · da "+esc(rn(t.by)):(t.to==="all"?"per tutti · da "+esc(rn(t.by)):mineT?"attività per te":"da "+esc(rn(t.by)));
+  return{sub:base+(a.f<x?" · in ritardo, era per "+esc(fmtDay(a.f)):"")+(done&&t.doneBy?" · fatta da "+esc(nm(t.doneBy)):""),why:t.nc&&t.nc.why?t.nc.why:"",edit:adm||t.by===S.uid,own:mineT,who:done?nm(t.doneBy||t.to):""};
 }
 function mineRow(){
   const n=myPlanned().length;
   return `<div class="grp2">Altro</div><button class="lrow" data-a="mineopen">${ico("todo")}<span>Aggiungi attività per te</span><small>${n?n+" in programma":""}</small><i>›</i></button>`;
 }
-// riepilogo di tutte le attività del giorno (solo amministratore)
-function overview(){
-  if(!isAdmin())return "";
-  const x=cd(),d=dd(x),rows=[];
-  recFor(x,"oggi").forEach(r=>{const dn=!!(d.rec||{})[r.id],n=ncOf(d,"rec_"+r.id);rows.push({t:r.t,sub:"attività fissa · tutti",st:dn?"done":n?"nc":"",who:dn?nm(d.rec[r.id]):"",why:n?n.why:""})});
-  S.tasks.forEach(t=>{
-    const f=tfor(t);
-    if(!(f===x||(x===TODAY&&f<x&&(!isHandled(t)||doneOn(t,x)))))return;
-    const st=t.done?"done":(t.nc&&t.nc.why?"nc":"");
-    rows.push({id:t.id,t:t.t,sub:"per "+esc(toLab(t))+" · da "+esc(rn(t.by))+(f<x?" · era per "+esc(fmtDay(f)):""),st,who:st==="done"?nm(t.doneBy||t.to):"",why:st==="nc"?t.nc.why:""});
-  });
-  if(!rows.length)return "";
-  rows.sort((a,b)=>(a.st?1:0)-(b.st?1:0));
+// unico riquadro con tutte le attività del giorno (fisse e personali)
+function actPanel(acts,locked){
+  const x=cd(),rows=acts.map(a=>({a,st:actSt(a),i:actInfo(a)})).sort((p,q)=>(p.st?1:0)-(q.st?1:0));
   const dn=rows.filter(r=>r.st).length;
-  return `<section class="pn" style="margin-top:18px">${ph("Tutte le attività",`${rows.length-dn} da fare · ${dn} completate`)}`+rows.map(r=>{
-    const lab=r.st==="done"?`<span class="sst sd">Fatta${r.who?" · "+esc(r.who):""}</span>`:r.st==="nc"?`<span class="sst sn">Non completata</span>`:`<span class="sst sw">Da fare</span>`;
-    const inner=`<span class="otx">${esc(r.t)}<small>${r.sub}${r.why?" · motivo: "+esc(shT(r.why,60)):""}</small></span>${lab}`;
-    return r.id?`<button class="ovr" data-a="tdopen" data-i="${r.id}">${inner}</button>`:`<div class="ovr">${inner}</div>`;
-  }).join("")+`</section>`;
+  return `<section class="pn">${ph(x===TODAY?"Attività di oggi":"Attività del giorno",acts.length?`${acts.length-dn} da fare · ${dn} completate`:"")}`+
+   (rows.length?rows.map(r=>{
+    const lab=r.st==="done"?`<span class="sst sd">Fatta${r.i.who?" · "+esc(r.i.who):""}</span>`:r.st==="nc"?`<span class="sst sn">Non completata</span>`:`<span class="sst sw">Da fare</span>`;
+    const inner=`<span class="otx">${esc(r.a.t)}<small>${r.i.sub}${r.i.why?" · motivo: "+esc(shT(r.i.why,60)):""}</small></span>${lab}`;
+    return locked?`<div class="ovr">${inner}</div>`:`<button class="ovr" data-a="actopen" data-s="${r.a.src}" data-i="${r.a.id}">${inner}</button>`;
+   }).join(""):`<p class="mu" style="margin:0">${x<TODAY?"Nessuna attività per questo giorno.":"Oggi non ci sono attività."}</p>`)+`</section>`;
 }
 function viewOggi(){
-  const x=cd(),past=x<TODAY,d=dd(x),sw=shiftWho(x),acts=dayActs(),hand=acts.filter(a=>actSt(a)).length;
+  const x=cd(),past=x<TODAY,d=dd(x),sw=shiftWho(x),acts=visActs(),hand=acts.filter(a=>actSt(a)).length;
   let h=hd(GGL[wdi(x)],dayLong(x),["oprev","onext"],x>=TODAY)+(past?`<div class="note">Stai guardando un giorno passato: puoi completare quello che manca.</div><p class="back"><button class="g" data-a="otoday">Torna a oggi</button></p>`:"")+(sw.set?`<p class="mu turn">${turnoHtml(sw)}</p>`:"")+(past?"":avvisoCard());
   if(!d.apConf){
     h+=bigCard("ap")+`<p class="hint">Dopo l’apertura compaiono le attività ${past?"del giorno":"di oggi"}.</p>`;
   }else{
     h+=okBar(`Apertura fatta · ${esc(nm(d.apConf.by))} · ${hm(d.apConf.at)}`);
     if(d.chConf)h+=okBar(`Chiusura fatta · ${esc(nm(d.chConf.by))} · ${hm(d.chConf.at)}`);
-    if(acts.length&&!d.chConf&&hand<acts.length)h+=`<div class="prog"><span>${hand} di ${acts.length} completate</span><div class="pb"><u style="width:${Math.round(hand/acts.length*100)}%"></u></div></div>`;
-    h+=acts.map(a=>actCard(a,!!d.chConf)).join("");
-    if(!acts.length)h+=`<p class="mu">${past?"Nessuna attività per questo giorno.":"Oggi non ci sono attività."}</p>`;
+    h+=actPanel(acts,!!d.chConf);
     if(!d.chConf){
-      if(hand<acts.length)h+=`<div class="warn"><span>⚠️</span><span>Prima di fare chiusura, completa tutte le attività giornaliere.</span></div>`;
-      else if(!chAvail())h+=`<div class="soon">${ico("clock")}<span>La chiusura compare dalle 19:00</span></div>`;
-      else h+=bigCard("ch");
+      if(chAvail()){
+        if(S.chWarn===x&&hand<acts.length)h+=`<div class="warn" role="alert"><span>⚠️</span><span>Prima completa le attività giornaliere</span></div>`;
+        h+=bigCard("ch");
+      }
     }
   }
-  return h+(past?"":mineRow())+overview();
+  return h+(past?"":mineRow());
 }
 function viewRiep(){
   const x=S.rday,pts=ptsOf(x),leg=String(dd(x).sum||"").trim(),d=dd(x),adm=isAdmin();
@@ -773,7 +761,7 @@ function snapTitle(m){
   const all=[...apItems(),...chItems(),...recFor(cd(),"oggi").map(r=>({k:"rec",id:r.id,t:r.t}))],i=all.find(x=>x.k===m.k&&x.id===m.iid);
   return i?i.t:"";
 }
-function clearDrafts(){Object.keys(S.draft).forEach(k=>{if(["why","tdt","tdn","tdd","tdto","rnname","rnuid","mk","mday","rt","rd","rh","rcu","rcn","rcp","rce","rcx"].includes(k))delete S.draft[k]})}
+function clearDrafts(){Object.keys(S.draft).forEach(k=>{if(["why","tdt","tdn","tdd","tdto","rnname","rnuid","mk","mday","mvd","rt","rd","rh","rcu","rcn","rcp","rce","rcx"].includes(k))delete S.draft[k]})}
 const bs=inner=>`<div class="mbg" data-a="mclose"></div><div class="sheetm" role="dialog" aria-modal="true"><div class="hnd"></div>${inner}</div>`;
 function itemRow(i,first){
   const st=itemSt(i),d=dd(cd()),id="c_"+i.k+"_"+i.id,f=first?" first":"";
@@ -803,6 +791,14 @@ function modalHtml(){
   if(m.type==="ap")return sheetAp();
   if(m.type==="ch")return sheetCh();
   if(m.type==="why"){const v=S.draft.why||"";return bs(`<h2>Perché non è stata completata?</h2><div class="shs">${esc(m.title||snapTitle(m))}</div><textarea data-d="why" placeholder="Scrivi il motivo…" style="min-height:96px">${esc(v)}</textarea><div class="req">Il motivo è obbligatorio per continuare.</div><button class="b" id="whysave" data-a="whysave" ${v.trim()?"":"disabled"}>Salva</button><button class="out" style="margin-top:10px" data-a="whyno">Annulla</button>`)}
+  if(m.type==="act"){
+    const a=visActs().find(q=>q.src===m.src&&q.id===m.aid);
+    if(!a)return dlg("Attività",`<p style="margin:0">Questa attività non c’è più.</p><button class="g" data-a="mclose">Chiudi</button>`);
+    const st=actSt(a),inf=actInfo(a),mv=inf.own&&st!=="done"||(isAdmin()&&st==="nc"),mvMin=cd()>=TODAY?addDays(cd(),1):TODAY,mvLab=inf.own&&st!=="done"?"Sposta a un altro giorno":"Assegna a un altro giorno";
+    return bs(`<h2>${esc(a.t)}</h2><div class="shs">${inf.sub}</div>`+(inf.why?`<div class="why" style="margin:0 0 12px"><em>Motivo:</em> ${esc(inf.why)}</div>`:"")+
+     `<button class="pa ok ${st==="done"?"on":""}" data-a="actdone" data-s="${a.src}" data-i="${a.id}">✓ Completata</button><button class="pa no ${st==="nc"?"on":""}" data-a="actno" data-s="${a.src}" data-i="${a.id}">✕ Non completata</button><div class="req" style="margin-bottom:8px">Se non è completata devi scrivere il motivo.</div>`+
+     (mv?`<div class="mvb"><b>${mvLab}</b><div class="cmadd" style="margin-top:6px"><input type="date" data-d="mvd" min="${mvMin}" value="${esc(S.draft.mvd||mvMin)}"><button class="g" data-a="actmove" data-s="${a.src}" data-i="${a.id}">${a.src==="task"&&inf.own?"Sposta":"Assegna"}</button></div></div>`:"")+
+     (inf.edit?`<button class="out" style="margin-bottom:10px" data-a="tdopen" data-i="${a.id}">Modifica attività</button>`:"")+`<button class="g" style="width:100%" data-a="mclose">Chiudi</button>`)}
   if(m.type==="mine"){const L=myPlanned();
     return bs(`<h2>Aggiungi attività per te</h2><div class="shs">Compare a te nel giorno che scegli.</div><div class="stack"><input type="text" data-d="mk" placeholder="Cosa c’è da fare" value="${esc(S.draft.mk||"")}"><label class="fld"><span>Per il giorno</span><input type="date" data-d="mday" min="${TODAY}" value="${esc(S.draft.mday||TODAY)}"></label><button class="b" data-a="addme">Aggiungi</button></div>`+
     `<div class="grp2" style="margin-top:16px">In programma</div><div class="list">`+
@@ -911,11 +907,11 @@ function act(a,el){
       S.loginErr=/invalid|wrong|user-not-found/.test(e.code||"")?"Email o password errati.":"Accesso non riuscito ("+(e.code||"errore")+").";render()});
   }
   else if(a==="logout"){signOut(auth).then(()=>location.reload())}
-  else if(a==="tab"){S.modal=null;renderModal();S.tab=i;S.gsub="";S.fromAp=false;S.pedit="";S.oday="";S.plock=true;delete S.draft.pe;render();scrollTo(0,0)}
+  else if(a==="tab"){S.modal=null;renderModal();S.chWarn="";S.tab=i;S.gsub="";S.fromAp=false;S.pedit="";S.oday="";S.plock=true;delete S.draft.pe;render();scrollTo(0,0)}
   else if(a==="undo"){if(undoFn){const f=undoFn;undoFn=null;$("#toast").hidden=true;f()}}
   // ----- Oggi: apertura e chiusura
   else if(a==="apopen"){openModal({type:"ap"})}
-  else if(a==="chopen"){openModal({type:"ch"})}
+  else if(a==="chopen"){if(!actsHandled()){S.chWarn=cd();render();return}S.chWarn="";openModal({type:"ch"})}
   else if(a==="chk"){const on=el.checked;
     dayW(cd(),on?{[k]:{[i]:S.uid},[k+"At"]:{[i]:Date.now()},ncomp:{[k+"_"+i]:null}}:{[k]:{[i]:""},[k+"At"]:{[i]:0}});render()}
   else if(a==="ncset"){openModal({type:"why",w:"item",k,iid:i,back:S.modal?S.modal.type:""})}
@@ -931,12 +927,34 @@ function act(a,el){
     if(back)openModal({type:back});else closeModal();
     if(!isAdmin())notify("admin","Attività non completata ⚠️",rn(S.uid)+": "+shT(title,50)+" — "+shT(why,70),"?tab=oggi");
     toast("Segnata come non completata",()=>{if(m.w==="task")taskW(id,{nc:null});else dayW(cd(),{ncomp:{[m.k+"_"+id]:null}});render()});render()}
-  else if(a==="actdone"){const src=D2.s,s0=snapAct(src,i);
+  else if(a==="actopen"){if(dd(cd()).chConf)return;delete S.draft.mvd;openModal({type:"act",src:D2.s,aid:i})}
+  else if(a==="actmove"){
+    const src=D2.s,x=cd(),nd=S.draft.mvd||"";
+    if(!nd||nd<=x||nd<TODAY){toast("Scegli un giorno futuro");return}
+    const adm=isAdmin(),others=()=>Object.keys(S.names).filter(u=>u!==S.uid),lab=nd.split("-").reverse().join("/");
+    if(src==="task"){
+      const t=S.tasks.find(q=>q.id===i);if(!t)return;
+      const own=t.by===S.uid&&t.to===S.uid&&!t.done,nc=t.nc&&t.nc.why?t.nc:null;
+      if(!(own||(adm&&nc)))return;
+      const patch={for:nd,done:false,doneAt:0,doneBy:"",nc:null},cm={};
+      if(nc)cm[uid8()]={t:"Non completata il "+fmtDay(x)+": "+nc.why,by:nc.by,at:nc.at};
+      save(D.doc("tasks/"+i),nc?{...patch,cm}:patch);Object.assign(t,patch);if(nc)t.cm={...(t.cm||{}),...cm};
+      if(adm&&t.to!==S.uid){const who=t.to==="all"?others():[t.to];if(who.length)notify(who,"Attività spostata 📌",shT(t.t,60)+" — ora per il "+lab,"?tab=oggi")}
+      toast("Spostata al "+fmtDay(nd));
+    }else{
+      if(!adm)return;const n=ncOf(dd(x),"rec_"+i),r=recFor(x,"oggi").find(q=>q.id===i);if(!n||!r)return;
+      const tid=uid8(),doc={t:r.t,to:"all",by:S.uid,at:Date.now(),done:false,for:nd,cm:{[uid8()]:{t:"Attività fissa non completata il "+fmtDay(x)+": "+n.why,by:n.by,at:n.at}}};
+      S.tasks=[...S.tasks,{id:tid,...doc}];db.doc("tasks/"+tid).set(doc).catch(()=>toast("Salvataggio non riuscito"));
+      if(others().length)notify(others(),"Nuova attività per te 📌",shT(r.t,60)+" — per il "+lab,"?tab=oggi");
+      toast("Assegnata a tutti per il "+fmtDay(nd));
+    }
+    delete S.draft.mvd;closeModal();render()}
+  else if(a==="actdone"){const src=D2.s,s0=snapAct(src,i);if(S.modal&&S.modal.type==="act")closeModal();
     if(s0.done){putAct(src,i,{done:false,nc:null});toast("Spunta tolta",()=>{putAct(src,i,s0);render()})}
     else{putAct(src,i,{done:true,by:S.uid,at:Date.now(),nc:null});toast("Attività fatta ✓",()=>{putAct(src,i,s0);render()})}
     render()}
   else if(a==="actno"){const src=D2.s,s0=snapAct(src,i);
-    if(s0.nc){putAct(src,i,{done:false,nc:null});toast("Motivo tolto",()=>{putAct(src,i,s0);render()});render()}
+    if(s0.nc){if(S.modal&&S.modal.type==="act")closeModal();putAct(src,i,{done:false,nc:null});toast("Motivo tolto",()=>{putAct(src,i,s0);render()});render()}
     else{const t=src==="task"?(S.tasks.find(x=>x.id===i)||{}).t:((recFor(cd(),"oggi").find(r=>r.id===i)||{}).t);openModal({type:"why",w:src==="task"?"task":"item",k:"rec",iid:i,title:t||"",back:""})}}
   else if(a==="confap"){confirmDay("ap")}
   else if(a==="confch"){confirmDay("ch")}
