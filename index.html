@@ -611,7 +611,7 @@ function viewOggi(){
       }
     }
   }
-  return h+(past?"":mineRow());
+  return h+(past||isAdmin()?"":mineRow());
 }
 function viewRiep(){
   const x=S.rday,pts=ptsOf(x),leg=String(dd(x).sum||"").trim(),d=dd(x),adm=isAdmin();
